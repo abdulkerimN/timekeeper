@@ -1,0 +1,116 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Nunito:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+/* Enable Tailwind dark: utilities using the .dark class */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Existing brand colors and fonts */
+
+@theme {
+    --font-sans: "DM Sans", sans-serif;
+    --font-heading: "Nunito", sans-serif;
+    --color-brand: #F49B61;
+    --color-brand-dark: #E78348;
+    --color-mint: #A8DDB5;
+    --color-lavender: #D7B8F4;
+    --color-sky: #A9C7F7;
+    --color-cream: #FFF0B3;
+}
+
+
+/* Theme-aware Tailwind color utilities */
+
+@theme inline {
+    --color-background: var(--app-background);
+    --color-surface: var(--app-surface);
+    --color-surface-secondary: var(--app-surface-secondary);
+    --color-foreground: var(--app-foreground);
+    --color-muted: var(--app-muted);
+    --color-border: var(--app-border);
+}
+
+
+/* Light theme */
+
+:root {
+    font-family: "DM Sans", sans-serif;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color-scheme: light;
+    --app-background: #FAFAF8;
+    --app-surface: #FFFFFF;
+    --app-surface-secondary: #F5F3EF;
+    --app-foreground: #302F35;
+    --app-muted: #88858B;
+    --app-border: #F0EDE8;
+}
+
+
+/* Dark theme */
+
+:root.dark {
+    color-scheme: dark;
+    --app-background: #17171C;
+    --app-surface: #222229;
+    --app-surface-secondary: #2C2C35;
+    --app-foreground: #F3F0F5;
+    --app-muted: #AAA5B0;
+    --app-border: #393640;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    min-width: 320px;
+    min-height: 100%;
+    background: var(--app-background);
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    color: var(--app-foreground);
+    background: var(--app-background);
+    transition: background-color 200ms ease, color 200ms ease;
+}
+
+#root {
+    min-height: 100vh;
+    background: var(--app-background);
+    color: var(--app-foreground);
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+::selection {
+    background: #FAD6BF;
+    color: #302F35;
+}
+
+::-webkit-scrollbar {
+    width: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--app-border);
+    border-radius: 20px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
