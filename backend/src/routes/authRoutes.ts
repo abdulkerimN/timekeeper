@@ -1,12 +1,13 @@
 
 import { Router } from "express";
-import {rateLimit} from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 
 import {
   register,
   login,
   logout,
   getMe,
+  getSocketToken,
 } from "../controllers/authController";
 
 import { requireAuth } from "../middleware/authMiddleware";
@@ -28,5 +29,8 @@ router.post("/register", authLimiter, register);
 router.post("/login", authLimiter, login);
 router.post("/logout", requireAuth, logout);
 router.get("/me", requireAuth, getMe);
+
+// Generate a short-lived token for Socket.IO authentication
+router.get("/socket-token", requireAuth, getSocketToken);
 
 export default router;
