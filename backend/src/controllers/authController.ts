@@ -4,19 +4,13 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 
 import User from "../models/User";
+import { createSocketToken } from "../realtime/socketToken";
 
-const registerSchema = z.object({
-  displayName: z.string().trim().min(2).max(50),
-  email: z.string().trim().email().max(254),
-  password: z.string().min(8).max(72),
-});
-
-const loginSchema = z.object({
-  email: z.string().trim().email().max(254),
-  password: z.string().min(1).max(72),
-});
-
-const createSession = (req: Request, userId: string): Promise<void> => {
+// CREATE SESSION
+const createSession = (
+  req: Request,
+  userId: string
+): Promise<void> => {
   return new Promise((resolve, reject) => {
     req.session.regenerate((error) => {
       if (error) {
@@ -44,22 +38,16 @@ export const register = async (
   res: Response
 ): Promise<void> => {
   try {
-    const validation = registerSchema.safeParse(req.body);
+    const schema = z.object({
+      displayName: z.string().min(2),
+      email: z.string().email(),
+      password: z.string().min(8),
+    });
 
-    if (!validation.success) {
-      res.status(400).json({
-        success: false,
-        message: "Invalid registration information.",
-        errors: validation.error.issues.map((issue) => issue.message),
-      });
-      return;
-    }
-
-    const { displayName, email, password } = validation.data;
-    const normalizedEmail = email.toLowerCase();
+    const validatedData = schema.parse(req.body);
 
     const existingUser = await User.findOne({
-      email: normalizedEmail,
+      email: validatedData.email.toLowerCase(),
     });
 
     if (existingUser) {
@@ -70,33 +58,42 @@ export const register = async (
       return;
     }
 
-    const passwordHash = await bcrypt.hash(password, 12);
+    const hashedPassword = await bcrypt.hash(
+      validatedData.password,
+      12
+    );
 
     const user = await User.create({
-      displayName,
-      email: normalizedEmail,
-      passwordHash,
+      displayName: validatedData.displayName,
+      email: validatedData.email.toLowerCase(),
+      password: hashedPassword,
     });
 
     await createSession(req, user._id.toString());
 
     res.status(201).json({
       success: true,
-      message: "Account created successfully!",
+      message: "Account created successfully.",
       user: {
-  id: user._id.toString(),
-  displayName: user.displayName,
-  email: user.email,
-  profileImage: user.profileImage || "",
-  timezone: user.timezone,
-  companion: user.companion,
-  isEmailVerified: user.isEmailVerified,
-  preferences: user.preferences,
-  createdAt: user.createdAt,
-},
+        id: user._id,
+        displayName: user.displayName,
+        email: user.email,
+        profileImage: user.profileImage,
+        timezone: user.timezone,
+        companion: user.companion,
+        preferences: user.preferences,
+      },
     });
   } catch (error) {
-    console.error("Registration error:", error);
+    console.error("Register error:", error);
+
+    if (error instanceof z.ZodError) {
+      res.status(400).json({
+        success: false,
+        message: error.issues[0]?.message || "Invalid registration details.",
+      });
+      return;
+    }
 
     res.status(500).json({
       success: false,
@@ -111,21 +108,16 @@ export const login = async (
   res: Response
 ): Promise<void> => {
   try {
-    const validation = loginSchema.safeParse(req.body);
+    const schema = z.object({
+      email: z.string().email(),
+      password: z.string().min(1),
+    });
 
-    if (!validation.success) {
-      res.status(400).json({
-        success: false,
-        message: "Please provide a valid email and password.",
-      });
-      return;
-    }
-
-    const { email, password } = validation.data;
+    const validatedData = schema.parse(req.body);
 
     const user = await User.findOne({
-      email: email.toLowerCase(),
-    }).select("+passwordHash");
+      email: validatedData.email.toLowerCase(),
+    }).select("+password");
 
     if (!user) {
       res.status(401).json({
@@ -135,12 +127,12 @@ export const login = async (
       return;
     }
 
-    const passwordMatches = await bcrypt.compare(
-      password,
-      user.passwordHash
+    const isPasswordValid = await bcrypt.compare(
+      validatedData.password,
+      user.password
     );
 
-    if (!passwordMatches) {
+    if (!isPasswordValid) {
       res.status(401).json({
         success: false,
         message: "Invalid email or password.",
@@ -152,22 +144,27 @@ export const login = async (
 
     res.status(200).json({
       success: true,
-      message: "Login successful!",
+      message: "Login successful.",
       user: {
-  id: user._id.toString(),
-  displayName: user.displayName,
-  email: user.email,
-  profileImage: user.profileImage || "",
-  timezone: user.timezone,
-  companion: user.companion,
-  isEmailVerified: user.isEmailVerified,
-  preferences: user.preferences,
-  createdAt: user.createdAt,
-  updatedAt: user.updatedAt,
-},
+        id: user._id,
+        displayName: user.displayName,
+        email: user.email,
+        profileImage: user.profileImage,
+        timezone: user.timezone,
+        companion: user.companion,
+        preferences: user.preferences,
+      },
     });
   } catch (error) {
     console.error("Login error:", error);
+
+    if (error instanceof z.ZodError) {
+      res.status(400).json({
+        success: false,
+        message: error.issues[0]?.message || "Invalid login details.",
+      });
+      return;
+    }
 
     res.status(500).json({
       success: false,
@@ -210,12 +207,22 @@ export const getMe = async (
   res: Response
 ): Promise<void> => {
   try {
-    const user = await User.findById(req.session.userId);
+    const userId = req.session.userId;
+
+    if (!userId) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
+    }
+
+    const user = await User.findById(userId);
 
     if (!user) {
       res.status(404).json({
         success: false,
-        message: "User account not found.",
+        message: "User not found.",
       });
       return;
     }
@@ -223,9 +230,10 @@ export const getMe = async (
     res.status(200).json({
       success: true,
       user: {
-        id: user._id.toString(),
+        id: user._id,
         displayName: user.displayName,
         email: user.email,
+        profileImage: user.profileImage,
         timezone: user.timezone,
         companion: user.companion,
         preferences: user.preferences,
@@ -237,6 +245,38 @@ export const getMe = async (
     res.status(500).json({
       success: false,
       message: "Unable to retrieve your account.",
+    });
+  }
+};
+
+// GENERATE SOCKET.IO TOKEN
+export const getSocketToken = (
+  req: Request,
+  res: Response
+): void => {
+  try {
+    const userId = req.session.userId;
+
+    if (!userId) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
+    }
+
+    const token = createSocketToken(userId);
+
+    res.status(200).json({
+      success: true,
+      token,
+    });
+  } catch (error) {
+    console.error("Socket token error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to establish notification connection.",
     });
   }
 };
