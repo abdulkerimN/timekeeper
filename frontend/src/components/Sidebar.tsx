@@ -113,7 +113,7 @@ export default function Sidebar({
           </p>
 
           <p className="mt-1 text-center text-[10px] text-muted/70">
-            TimeKeeper © 2026
+            AbdulkerimN © 2026
           </p>
         </div>
       </aside>
